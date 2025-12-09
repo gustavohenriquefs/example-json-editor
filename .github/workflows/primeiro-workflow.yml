@@ -14,4 +14,8 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Show message
+        run: echo "Pipeline executada com sucesso!"
+      - name: Listar Arquivos
+        run: ls -la
       
