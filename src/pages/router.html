@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Router Manager</title>
+
+  <style>
+    body {
+      background: #eef2f7;
+      color: #333;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f9f9f9;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      font-family: Arial, sans-serif;
+    }
+
+    .json-editor__container {
+      position: relative;
+
+      min-height: 200px;
+      height: auto;
+
+      display: flex;
+      flex-direction: row;
+      overflow: visible;
+      margin-bottom: 15px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    .json-editor__container:focus-within {
+      border-color: #007bff;
+      box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+    }
+
+    #editor {
+      left: 0;
+
+      width: 100%;
+      height: auto;
+      min-height: 200px;
+
+      font-family: monospace;
+      font-size: 14px;
+
+      resize: vertical;
+      border: none;
+      outline: none;
+      box-sizing: border-box;
+      padding-top: 10px;
+      overflow-y: hidden;
+    }
+
+    .editor__line-numbers {
+      position: relative;
+
+      width: 40px;
+      height: 100%;
+
+      font-family: monospace;
+      font-size: 14px;
+      text-align: right;
+      color: #888;
+
+      padding: 10px;
+
+      user-select: none;
+    }
+
+    #routeList {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .route-item {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .route-path,
+    .route-file {
+      font-weight: bold;
+      color: #007bff;
+    }
+
+    button[type="submit"] {
+      width: 100%;
+      padding: 12px;
+      background: #007bff;
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button[type="submit"]:hover {
+      background: #0056b3;
+    }
+
+    button[type="submit"]:active {
+      background: #004494;
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Router Manager</h1>
+    <p>Associe pastas HTML com rotas personalizadas</p>
+
+    <form id="routeForm">
+      <div class="json-editor__container">
+        <div class="editor__line-numbers"></div>
+        <textarea id="editor" spellcheck="false" aria-label="Editor de JSON" autofocus></textarea>
+      </div>
+
+      <button type="submit">Adicionar Rota</button>
+    </form>
+
+    <div id="message" class="message"></div>
+
+    <div class="routes-list">
+      <h2>Rotas Configuradas</h2>
+      <div id="routesList">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const lineNumbers = document.querySelector('.editor__line-numbers');
+    const routeForm = document.getElementById('routeForm');
+
+    const updateLineNumbers = () => {
+      const lines = editor.value.split('\n').length;
+      lineNumbers.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
+    }
+
+    const autoResize = () => {
+      editor.style.height = 'auto';
+      editor.style.height = editor.scrollHeight + 'px';
+    }
+
+    const routeItemHTML = (route, file) => `
+      <div class="route-item">
+          <span class="route-path">${route}</span>
+          <span> : </span>
+          <span class="route-file">${file}</span>
+      </div>
+    `;
+
+
+    const loadRoutes = async () => {
+      const routesJSON = await fetch('http://localhost:3000/api/routes')
+        .then(res => res.json())
+        .then((data) => {
+          const routesList = document.getElementById('routesList');
+          routesList.innerHTML = '';
+
+          data.forEach(({ route, file }) => {
+            console.log('Adicionando rota:', route, file);
+            routesList.innerHTML += routeItemHTML(route, file);
+          });
+
+          return data;
+        })
+        .catch(err => {
+          console.error('Erro ao carregar rotas:', err);
+        });
+
+      editor.value = JSON.stringify(routesJSON, null, 2);
+      updateLineNumbers();
+      autoResize();
+    }
+
+    editor.addEventListener('input', () => {
+      updateLineNumbers();
+      autoResize();
+    });
+
+    const charactersMap = {
+      '{': '}',
+      '[': ']',
+      '(': ')',
+      '"': '"',
+      "'": "'"
+    };
+
+    const keyActionMap = {
+      'Tab': () => {
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+
+        editor.value = editor.value.substring(0, start) + '  ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+      },
+      'Enter': () => {
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+
+        const lineStart = editor.value.lastIndexOf('\n', start - 1) + 1;
+        const currentLine = editor.value.substring(lineStart, start);
+        const indentMatch = currentLine.match(/^\s*/);
+        const indent = indentMatch ? indentMatch[0] : '';
+
+        editor.value = editor.value.substring(0, start) + '\n' + indent + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 1 + indent.length;
+      },
+      'autocomplete': (char) => {
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        const closingChar = charactersMap[char];
+
+        editor.value = editor.value.substring(0, start) + char + closingChar + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 1;
+      }
+    };
+
+    editor.addEventListener('keydown', (e) => {
+      if (e.key in keyActionMap) {
+        e.preventDefault();
+        keyActionMap[e.key]();
+      } else if (e.key.length === 1 && e.key in charactersMap) {
+        e.preventDefault();
+        keyActionMap['autocomplete'](e.key);
+      }
+
+      updateLineNumbers();
+      autoResize();
+    });
+
+    editor.addEventListener('scroll', () => {
+      lineNumbers.scrollTop = editor.scrollTop;
+    });
+    
+
+    updateLineNumbers();
+    autoResize();
+    loadRoutes();
+
+    routeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const messageDiv = document.getElementById('message');
+      messageDiv.textContent = '';
+
+      let routesData;
+      try {
+        routesData = JSON.parse(editor.value);
+      } catch (err) {
+        messageDiv.textContent = 'Erro: JSON inválido.';
+        return;
+      }
+
+      try {
+        const response = await fetch('http://localhost:3000/api/routes', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(routesData)
+        });
+
+        const responseData = await response.json();
+
+        if (response.ok) {
+          messageDiv.textContent = 'Rotas salvas com sucesso!';
+          messageDiv.style.color = 'green';
+          await loadRoutes();
+        } else {
+          messageDiv.textContent = `Erro ao salvar rotas: ${responseData.error || response.statusText}`;
+          messageDiv.style.color = 'red';
+        }
+      } catch (err) {
+        messageDiv.textContent = `Erro ao conectar ao servidor: ${err.message}`;
+        messageDiv.style.color = 'red';
+      }
+    });
+  </script>
+</body>
+
+</html>

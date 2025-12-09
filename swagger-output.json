@@ -1,0 +1,243 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "version": "1.0.0",
+    "title": "News API - Filter Service",
+    "description": "API to convert JSON filters to OData format for news filtering"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Development server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Info",
+      "description": "API information"
+    },
+    {
+      "name": "Health",
+      "description": "Health check endpoints"
+    },
+    {
+      "name": "Filters",
+      "description": "Endpoints for filter conversion"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["Info"],
+        "summary": "API information",
+        "description": "Get API information and available endpoints",
+        "responses": {
+          "200": {
+            "description": "API information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "News API"
+                    },
+                    "version": {
+                      "type": "string",
+                      "example": "1.0.0"
+                    },
+                    "endpoints": {
+                      "type": "object",
+                      "properties": {
+                        "health": {
+                          "type": "string",
+                          "example": "/health"
+                        },
+                        "docs": {
+                          "type": "string",
+                          "example": "/api-docs"
+                        },
+                        "filters": {
+                          "type": "string",
+                          "example": "POST /api/filters"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health check",
+        "description": "Check if the API is healthy and running",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "healthy"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time",
+                      "example": "2025-11-29T10:30:00.000Z"
+                    },
+                    "environment": {
+                      "type": "string",
+                      "example": "development"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/filters": {
+      "post": {
+        "tags": ["Filters"],
+        "summary": "Convert filters to OData format",
+        "description": "Convert JSON filters to OData format string for query building",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "example": {
+                  "category": "sports",
+                  "country": ["US", "UK"],
+                  "date": "2025-11-29"
+                }
+              },
+              "examples": {
+                "simple": {
+                  "summary": "Simple filter",
+                  "value": {
+                    "category": "sports"
+                  }
+                },
+                "multiple": {
+                  "summary": "Multiple filters with arrays",
+                  "value": {
+                    "category": "sports",
+                    "country": ["US", "UK"],
+                    "date": "2025-11-29"
+                  }
+                },
+                "complex": {
+                  "summary": "Complex filters",
+                  "value": {
+                    "category": "technology",
+                    "country": ["BR", "PT"],
+                    "language": ["pt", "en"],
+                    "status": "published"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Filter successfully converted to OData format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "odataFilter": {
+                      "type": "string",
+                      "example": "category eq 'sports' and (country eq 'US' or country eq 'UK')"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or empty filters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Invalid request body. Expected an object with filter properties."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FilterRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "category": {
+            "type": "string",
+            "example": "sports"
+          },
+          "country": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["US", "UK"]
+          },
+          "date": {
+            "type": "string",
+            "example": "2025-11-29"
+          }
+        }
+      },
+      "FilterResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "odataFilter": {
+            "type": "string",
+            "example": "category eq 'sports' and (country eq 'US' or country eq 'UK')"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Invalid request body"
+          }
+        }
+      }
+    }
+  }
+}

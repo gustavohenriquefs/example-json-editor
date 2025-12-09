@@ -1,0 +1,10 @@
+[
+  {
+    "route": "/",
+    "file": "pages/router.html"
+  },
+  {
+    "route": "/teste",
+    "file": "pages/test.html"
+  }
+]
